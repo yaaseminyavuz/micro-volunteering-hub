@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Görev yönetimi{% endblock %}
+{% block content %}
+<h1>Yayınlanan görevler</h1>
+<form method="get" class="filters card">
+  <div class="field grow"><label for="q">Ara</label><input type="search" id="q" name="q" value="{{ q }}" placeholder="Görev veya kurum adı"></div>
+  <div class="field">
+    <label for="status">Durum</label>
+    <select id="status" name="status">
+      <option value="">Tümü</option>
+      {% for value, label in statuses %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="field"><button class="btn btn-primary" type="submit">Filtrele</button></div>
+</form>
+
+<div class="table-wrap">
+  <table class="table">
+    <thead><tr><th>Görev</th><th>Kurum</th><th>Kategori</th><th>Katkı</th><th>Durum</th><th></th></tr></thead>
+    <tbody>
+    {% for t in page.object_list %}
+      <tr>
+        <td><a href="{% url 'task_detail' t.pk %}">{{ t.title }}</a></td>
+        <td>{{ t.organization.display_name }}</td>
+        <td>{{ t.category.name|default:"-" }}</td>
+        <td>{{ t.total }}</td>
+        <td><span class="status status-{{ t.status }}">{{ t.get_status_display }}</span></td>
+        <td class="actions">
+          <form method="post" action="{% url 'task_toggle' t.pk %}" class="inline-form">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button type="submit" class="btn btn-ghost btn-sm">{% if t.status == "open" %}Kapat{% else %}Aç{% endif %}</button>
+          </form>
+          <a class="btn btn-danger btn-sm" href="{% url 'task_delete' t.pk %}">Sil</a>
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="empty">Görev bulunamadı.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "partials/_pagination.html" %}
+{% endblock %}

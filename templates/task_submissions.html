@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Katkılar · {{ task.title }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'task_detail' task.pk %}">← {{ task.title }}</a></p>
+<h1>Gönüllü katkıları</h1>
+
+<nav class="tabs" aria-label="Duruma göre filtrele">
+  <a href="{% url 'task_submissions' task.pk %}" {% if not status %}aria-current="page"{% endif %}>Tümü ({{ counts.all }})</a>
+  <a href="?status=submitted" {% if status == "submitted" %}aria-current="page"{% endif %}>Bekleyen ({{ counts.submitted }})</a>
+  <a href="?status=approved" {% if status == "approved" %}aria-current="page"{% endif %}>Onaylı ({{ counts.approved }})</a>
+  <a href="?status=rejected" {% if status == "rejected" %}aria-current="page"{% endif %}>Reddedilen ({{ counts.rejected }})</a>
+</nav>
+
+{% for c in completions %}
+<article class="card submission">
+  <div class="card-top">
+    <strong>{{ c.volunteer.display_name }}</strong>
+    <span class="muted">@{{ c.volunteer.username }} · {{ c.submitted_at|date:"d.m.Y H:i" }}</span>
+    <span class="status status-{{ c.status }}">{{ c.get_status_display }}</span>
+  </div>
+  <blockquote class="content-box">{{ c.submission_text|linebreaksbr }}</blockquote>
+  {% if c.status == "submitted" %}
+    <form method="post" action="{% url 'review_submission' c.pk %}" class="review-form">
+      {% csrf_token %}
+      <label for="fb-{{ c.pk }}">Gönüllüye not (reddederken zorunlu)</label>
+      <textarea id="fb-{{ c.pk }}" name="feedback" rows="2" maxlength="1000"></textarea>
+      <div class="actions">
+        <button type="submit" name="decision" value="approve" class="btn btn-primary btn-sm">✓ Onayla</button>
+        <button type="submit" name="decision" value="reject" class="btn btn-danger btn-sm">✕ Reddet</button>
+      </div>
+    </form>
+  {% elif c.feedback %}
+    <p class="feedback"><strong>Notun:</strong> {{ c.feedback }}</p>
+  {% endif %}
+</article>
+{% empty %}
+  <p class="empty">Bu filtreye uyan katkı yok.</p>
+{% endfor %}
+{% endblock %}

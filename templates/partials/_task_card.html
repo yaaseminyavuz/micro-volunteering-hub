@@ -1,0 +1,16 @@
+<article class="card task-card">
+  <div class="card-top">
+    {% if task.category %}<span class="chip">{{ task.category.name }}</span>{% endif %}
+    {% if show_match and task.required_count and task.match_count %}
+      <span class="chip chip-match" title="Profilindeki yeteneklerle eşleşme">★ {{ task.match_count }}/{{ task.required_count }} yetenek eşleşti</span>
+    {% endif %}
+  </div>
+  <h3><a href="{% url 'task_detail' task.pk %}">{{ task.title }}</a></h3>
+  <p class="org">{{ task.organization.display_name }}</p>
+  <p class="excerpt">{{ task.description|truncatechars:120 }}</p>
+  <ul class="meta">
+    <li title="Tahmini süre">⏱ {{ task.estimated_minutes }} dk</li>
+    <li title="Kalan kontenjan">👥 {{ task.spots_left }} yer</li>
+    {% if task.deadline %}<li title="Son tarih">📅 {{ task.deadline|date:"d.m.Y" }}</li>{% endif %}
+  </ul>
+</article>

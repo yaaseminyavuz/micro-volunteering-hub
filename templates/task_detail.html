@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}{{ task.title }}{% endblock %}
+{% block content %}
+<p><a href="{% url 'task_list' %}">← Görevlere dön</a></p>
+
+<div class="detail">
+  <article class="card detail-main">
+    <div class="card-top">
+      {% if task.category %}<span class="chip">{{ task.category.name }}</span>{% endif %}
+      <span class="status status-{{ task.status }}">{{ task.state_label }}</span>
+    </div>
+    <h1>{{ task.title }}</h1>
+    <p class="org">{{ task.organization.display_name }}</p>
+
+    <h2 class="h3">Açıklama</h2>
+    <p>{{ task.description|linebreaksbr }}</p>
+
+    {% if task.task_content %}
+      <h2 class="h3">Görev içeriği</h2>
+      <blockquote class="content-box">{{ task.task_content|linebreaksbr }}</blockquote>
+    {% endif %}
+  </article>
+
+  <aside class="detail-side">
+    <div class="card">
+      <ul class="facts">
+        <li><span>Tahmini süre</span><strong>{{ task.estimated_minutes }} dk</strong></li>
+        <li><span>Kalan kontenjan</span><strong>{{ task.spots_left }} / {{ task.max_volunteers }}</strong></li>
+        {% if task.deadline %}<li><span>Son tarih</span><strong>{{ task.deadline|date:"d.m.Y" }}</strong></li>{% endif %}
+        <li><span>Yayınlanma</span><strong>{{ task.created_at|date:"d.m.Y" }}</strong></li>
+      </ul>
+      <h3 class="h3">Gerekli yetenekler</h3>
+      <div class="badge-row">
+        {% for s in required_skills %}
+          <span class="chip {% if s.pk in user_skill_ids %}chip-match{% endif %}">{% if s.pk in user_skill_ids %}✓ {% endif %}{{ s.name }}</span>
+        {% empty %}<span class="muted">Özel bir yetenek gerekmiyor.</span>{% endfor %}
+      </div>
+    </div>
+
+    {% if can_manage %}
+    <div class="card">
+      <h3 class="h3">Yönetim</h3>
+      <div class="stack">
+        {% if is_owner %}
+          <a class="btn btn-primary btn-block" href="{% url 'task_submissions' task.pk %}">Katkıları incele{% if pending_count %} ({{ pending_count }}){% endif %}</a>
+          <a class="btn btn-ghost btn-block" href="{% url 'task_edit' task.pk %}">Düzenle</a>
+        {% endif %}
+        <form method="post" action="{% url 'task_toggle' task.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-ghost btn-block">{% if task.status == "open" %}Görevi kapat{% else %}Görevi yeniden aç{% endif %}</button>
+        </form>
+        <a class="btn btn-danger btn-block" href="{% url 'task_delete' task.pk %}">Sil</a>
+      </div>
+    </div>
+    {% endif %}
+  </aside>
+</div>
+
+{% if user.is_authenticated and user.is_volunteer %}
+<section class="card submit-box" id="katki">
+  <h2>Katkın</h2>
+  {% if completion %}
+    <p>Durum: <span class="status status-{{ completion.status }}">{{ completion.get_status_display }}</span>
+      <span class="muted">· {{ completion.submitted_at|date:"d.m.Y H:i" }}</span></p>
+    {% if completion.status != "rejected" or not can_submit %}
+      <blockquote class="content-box">{{ completion.submission_text|linebreaksbr }}</blockquote>
+    {% endif %}
+    {% if completion.feedback %}<p class="feedback"><strong>Kurumun notu:</strong> {{ completion.feedback }}</p>{% endif %}
+    {% if completion.status == "approved" %}<p class="msg msg-success">Katkın onaylandı, teşekkürler! 🎉</p>{% endif %}
+  {% endif %}
+
+  {% if can_submit %}
+    {% if completion %}<p class="muted">Katkın reddedildi. Notu dikkate alarak düzeltip yeniden gönderebilirsin.</p>{% endif %}
+    <form method="post" class="form" novalidate>
+      {% csrf_token %}
+      {% include "partials/_form_fields.html" %}
+      <button type="submit" class="btn btn-primary">{% if completion %}Yeniden gönder{% else %}Katkıyı gönder{% endif %}</button>
+    </form>
+  {% elif not completion %}
+    <p class="muted">Bu göreve şu anda katkı gönderilemiyor ({{ task.state_label|lower }}).</p>
+  {% endif %}
+</section>
+{% elif not user.is_authenticated %}
+<section class="card cta">
+  <div><h2>Bu göreve katkı sağlamak ister misin?</h2><p>Katkı göndermek için gönüllü hesabıyla giriş yapmalısın.</p></div>
+  <div class="hero-actions">
+    <a class="btn btn-primary" href="{% url 'login' %}?next={{ request.path }}">Giriş yap</a>
+    <a class="btn btn-ghost" href="{% url 'register' %}">Kayıt ol</a>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

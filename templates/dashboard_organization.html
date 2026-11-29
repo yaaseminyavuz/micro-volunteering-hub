@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Kurum paneli{% endblock %}
+{% block content %}
+<div class="section-head">
+  <h1>{{ user.display_name }}</h1>
+  <a class="btn btn-primary" href="{% url 'task_create' %}">+ Yeni görev yayınla</a>
+</div>
+
+<section class="grid grid-4 stat-row">
+  <div class="card stat-card"><strong>{{ tasks|length }}</strong><span>yayınlanan görev</span></div>
+  <div class="card stat-card"><strong>{{ open_count }}</strong><span>açık görev</span></div>
+  <div class="card stat-card"><strong>{{ pending_total }}</strong><span>incelenecek katkı</span></div>
+  <div class="card stat-card"><strong>{{ approved_total }}</strong><span>onaylanan katkı</span></div>
+</section>
+
+<section class="section">
+  <h2>Görevlerim</h2>
+  {% if tasks %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Görev</th><th>Durum</th><th>Süre</th><th>Bekleyen</th><th>Onaylı</th><th>Toplam</th><th></th></tr></thead>
+      <tbody>
+      {% for t in tasks %}
+        <tr>
+          <td><a href="{% url 'task_detail' t.pk %}">{{ t.title }}</a></td>
+          <td><span class="status status-{{ t.status }}">{{ t.state_label }}</span></td>
+          <td>{{ t.estimated_minutes }} dk</td>
+          <td>{% if t.pending %}<strong class="hot">{{ t.pending }}</strong>{% else %}0{% endif %}</td>
+          <td>{{ t.approved }}</td>
+          <td>{{ t.total }}</td>
+          <td class="actions">
+            <a class="btn btn-ghost btn-sm" href="{% url 'task_submissions' t.pk %}">Katkıları incele</a>
+            <a class="btn btn-ghost btn-sm" href="{% url 'task_edit' t.pk %}">Düzenle</a>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="empty">Henüz görev yayınlamadın. <a href="{% url 'task_create' %}">İlk görevini oluştur</a>.</p>
+  {% endif %}
+</section>
+{% endblock %}

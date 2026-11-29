@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{% if editing %}Görevi düzenle{% else %}Yeni görev{% endif %}{% endblock %}
+{% block content %}
+<section class="auth card auth-wide">
+  <h1>{% if editing %}Görevi düzenle{% else %}Yeni mikro görev{% endif %}</h1>
+  <form method="post" class="form" novalidate>
+    {% csrf_token %}
+    {% include "partials/_form_fields.html" %}
+    <button type="submit" class="btn btn-primary">{% if editing %}Değişiklikleri kaydet{% else %}Görevi yayınla{% endif %}</button>
+    <a class="btn btn-ghost" href="{% if editing %}{% url 'task_detail' task.pk %}{% else %}{% url 'dashboard' %}{% endif %}">Vazgeç</a>
+  </form>
+</section>
+{% endblock %}

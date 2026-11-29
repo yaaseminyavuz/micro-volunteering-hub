@@ -1,0 +1,7 @@
+{% if page.paginator.num_pages > 1 %}
+<nav class="pagination" aria-label="Sayfalama">
+  {% if page.has_previous %}<a class="btn btn-ghost btn-sm" href="?{{ querystring }}page={{ page.previous_page_number }}">← Önceki</a>{% endif %}
+  <span class="muted">Sayfa {{ page.number }} / {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a class="btn btn-ghost btn-sm" href="?{{ querystring }}page={{ page.next_page_number }}">Sonraki →</a>{% endif %}
+</nav>
+{% endif %}

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Katkılarım{% endblock %}
+{% block content %}
+<h1>Katkılarım</h1>
+<p class="muted">Toplam {{ impact.tasks_completed }} onaylı görev · {{ impact.hours_display }} katkı</p>
+
+<nav class="tabs" aria-label="Duruma göre filtrele">
+  <a href="{% url 'my_contributions' %}" {% if not status %}aria-current="page"{% endif %}>Tümü</a>
+  <a href="?status=submitted" {% if status == "submitted" %}aria-current="page"{% endif %}>Bekleyen</a>
+  <a href="?status=approved" {% if status == "approved" %}aria-current="page"{% endif %}>Onaylı</a>
+  <a href="?status=rejected" {% if status == "rejected" %}aria-current="page"{% endif %}>Reddedilen</a>
+</nav>
+
+{% if completions %}
+<div class="table-wrap">
+  <table class="table">
+    <thead><tr><th>Görev</th><th>Kurum</th><th>Süre</th><th>Gönderim</th><th>Durum</th></tr></thead>
+    <tbody>
+    {% for c in completions %}
+      <tr>
+        <td><a href="{% url 'task_detail' c.task.pk %}">{{ c.task.title }}</a>{% if c.feedback %}<br><small class="muted">Not: {{ c.feedback }}</small>{% endif %}</td>
+        <td>{{ c.task.organization.display_name }}</td>
+        <td>{{ c.task.estimated_minutes }} dk</td>
+        <td>{{ c.submitted_at|date:"d.m.Y" }}</td>
+        <td><span class="status status-{{ c.status }}">{{ c.get_status_display }}</span></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+  <p class="empty">Burada gösterilecek katkı yok. <a href="{% url 'task_list' %}">Bir görev seç</a>.</p>
+{% endif %}
+{% endblock %}

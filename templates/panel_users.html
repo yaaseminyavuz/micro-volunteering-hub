@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Kullanıcı yönetimi{% endblock %}
+{% block content %}
+<h1>Kullanıcılar</h1>
+<form method="get" class="filters card">
+  <div class="field grow"><label for="q">Ara</label><input type="search" id="q" name="q" value="{{ q }}" placeholder="Kullanıcı adı, e-posta, kurum"></div>
+  <div class="field">
+    <label for="role">Rol</label>
+    <select id="role" name="role">
+      <option value="">Tümü</option>
+      {% for value, label in roles %}<option value="{{ value }}" {% if role == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="field"><button class="btn btn-primary" type="submit">Filtrele</button></div>
+</form>
+
+<div class="table-wrap">
+  <table class="table">
+    <thead><tr><th>Kullanıcı</th><th>E-posta</th><th>Rol</th><th>Kayıt</th><th>Durum</th><th></th></tr></thead>
+    <tbody>
+    {% for u in page.object_list %}
+      <tr>
+        <td>{{ u.username }}{% if u.organization_name %}<br><small class="muted">{{ u.organization_name }}</small>{% endif %}</td>
+        <td>{{ u.email }}</td>
+        <td>{{ u.get_role_display }}</td>
+        <td>{{ u.date_joined|date:"d.m.Y" }}</td>
+        <td>{% if u.is_active %}<span class="status status-open">Aktif</span>{% else %}<span class="status status-closed">Devre dışı</span>{% endif %}</td>
+        <td class="actions">
+          {% if u.pk != user.pk and not u.is_superuser %}
+          <form method="post" action="{% url 'panel_user_toggle' u.pk %}" class="inline-form">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <button type="submit" class="btn btn-ghost btn-sm">{% if u.is_active %}Devre dışı bırak{% else %}Etkinleştir{% endif %}</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="empty">Kullanıcı bulunamadı.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "partials/_pagination.html" %}
+{% endblock %}

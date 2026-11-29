@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Sayfa bulunamadı{% endblock %}
+{% block content %}
+<section class="auth card center">
+  <h1>404 · Sayfa bulunamadı</h1>
+  <p>Aradığın sayfa taşınmış ya da hiç var olmamış olabilir.</p>
+  <a class="btn btn-primary" href="{% url 'home' %}">Ana sayfaya dön</a>
+</section>
+{% endblock %}

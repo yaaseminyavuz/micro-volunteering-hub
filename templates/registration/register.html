@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Kayıt ol{% endblock %}
+{% block content %}
+<section class="auth card auth-wide">
+  <h1>Hesap oluştur</h1>
+  <p class="muted">Gönüllü olarak görev tamamla ya da kurum olarak görev yayınla.</p>
+  <form method="post" class="form" novalidate>
+    {% csrf_token %}
+    {% include "partials/_form_fields.html" %}
+    <button type="submit" class="btn btn-primary btn-block">Kayıt ol</button>
+  </form>
+  <p class="muted center">Zaten hesabın var mı? <a href="{% url 'login' %}">Giriş yap</a></p>
+</section>
+{% endblock %}

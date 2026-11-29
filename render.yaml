@@ -1,0 +1,31 @@
+# Render Blueprint: GitHub reposunu bağladığında servisi otomatik tanımlar.
+services:
+  - type: web
+    name: micro-volunteering-hub
+    runtime: python
+    plan: free
+    buildCommand: bash build.sh
+    startCommand: gunicorn config.wsgi:application --log-file -
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: DJANGO_ENV
+        value: production
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      # PostgreSQL bağlantı adresi (Neon / Supabase / Render Postgres). Panelden elle girilir.
+      - key: DATABASE_URL
+        sync: false
+      # Özel alan adın (virgülle ayır). Örn: ornek.com.tr,www.ornek.com.tr
+      - key: DJANGO_ALLOWED_HOSTS
+        sync: false
+      # Yönetici hesabı (ilk deploy'da oluşturulur)
+      - key: DJANGO_SUPERUSER_USERNAME
+        sync: false
+      - key: DJANGO_SUPERUSER_EMAIL
+        sync: false
+      - key: DJANGO_SUPERUSER_PASSWORD
+        sync: false
+      # Sunum için örnek veri yüklemek istersen 1 yap
+      - key: SEED_DEMO
+        value: "0"

@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}Panelim{% endblock %}
+{% block content %}
+<h1>Merhaba, {{ user.display_name }} 👋</h1>
+
+<section class="grid grid-4 stat-row">
+  <div class="card stat-card"><strong>{{ impact.tasks_completed }}</strong><span>onaylanan görev</span></div>
+  <div class="card stat-card"><strong>{{ impact.hours_display }}</strong><span>toplam katkı süresi</span></div>
+  <div class="card stat-card"><strong>{{ earned|length }}</strong><span>kazanılan rozet</span></div>
+  <div class="card stat-card"><strong>{{ pending_count }}</strong><span>incelemede bekleyen</span></div>
+</section>
+
+{% if not has_skills %}
+<div class="msg msg-info">Sana uygun görevleri önerebilmemiz için <a href="{% url 'profile' %}">profilinden yeteneklerini seç</a>.</div>
+{% endif %}
+
+<section class="section">
+  <div class="section-head"><h2>Sana önerilen görevler</h2><a href="{% url 'task_list' %}">Tüm görevler →</a></div>
+  {% if recommended %}
+    <div class="grid">
+      {% for task in recommended %}{% include "partials/_task_card.html" with show_match=True %}{% endfor %}
+    </div>
+  {% else %}
+    <p class="empty">Şu an yeteneklerinle eşleşen açık görev yok. <a href="{% url 'task_list' %}">Tüm görevlere göz at</a>.</p>
+  {% endif %}
+</section>
+
+<div class="two-col">
+  <section class="section">
+    <div class="section-head"><h2>Son katkılarım</h2><a href="{% url 'my_contributions' %}">Tümü →</a></div>
+    {% if recent %}
+      <ul class="list">
+        {% for c in recent %}
+        <li>
+          <a href="{% url 'task_detail' c.task.pk %}">{{ c.task.title }}</a>
+          <span class="status status-{{ c.status }}">{{ c.get_status_display }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="empty">Henüz katkı göndermedin. İlk görevini seç!</p>
+    {% endif %}
+  </section>
+
+  <section class="section">
+    <div class="section-head"><h2>Rozetlerim</h2><a href="{% url 'badges' %}">Tümü →</a></div>
+    {% if earned %}
+      <div class="badge-row">
+        {% for ub in earned %}<span class="badge-pill" title="{{ ub.badge.description }}">{{ ub.badge.icon }} {{ ub.badge.name }}</span>{% endfor %}
+      </div>
+    {% else %}
+      <p class="empty">İlk rozetin için bir görev onaylatman yeterli.</p>
+    {% endif %}
+    {% for row in next_badges %}
+      <div class="progress-item">
+        <div class="progress-label">{{ row.badge.icon }} {{ row.badge.name }} <span class="muted">({{ row.value }}/{{ row.badge.threshold }})</span></div>
+        <div class="progress"><span style="width: {{ row.percent }}%"></span></div>
+      </div>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

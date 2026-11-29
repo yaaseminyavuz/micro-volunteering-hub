@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Rozetler{% endblock %}
+{% block content %}
+<h1>Rozetler</h1>
+<p class="muted">{{ impact.tasks_completed }} onaylı görev · {{ impact.hours_display }} toplam katkı</p>
+<div class="grid">
+  {% for row in rows %}
+  <article class="card badge-card {% if row.earned %}earned{% else %}locked{% endif %}">
+    <div class="badge-icon" aria-hidden="true">{{ row.badge.icon }}</div>
+    <h3>{{ row.badge.name }}</h3>
+    <p>{{ row.badge.description }}</p>
+    <div class="progress" aria-label="İlerleme"><span style="width: {{ row.percent }}%"></span></div>
+    <p class="muted small">
+      {% if row.earned %}Kazanıldı ✓{% else %}{{ row.value }} / {{ row.badge.threshold }}{% if row.badge.metric == "minutes" %} dk{% endif %}{% endif %}
+    </p>
+  </article>
+  {% empty %}
+  <p class="empty">Henüz tanımlı rozet yok.</p>
+  {% endfor %}
+</div>
+{% endblock %}

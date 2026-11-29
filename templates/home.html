@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Ana sayfa{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="hero-text">
+    <p class="eyebrow">Kısa. Esnek. Dijital.</p>
+    <h1>5 dakikan varsa, birine yardım edebilirsin.</h1>
+    <p class="lead">Micro-Volunteering Hub, yeteneğine uygun kısa gönüllülük görevlerini bir araya getirir: bir çeviri, bir redaksiyon, bir ses dökümü doğrulaması. Uzun taahhüt yok, sabit program yok.</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="{% url 'task_list' %}">Görevlere göz at</a>
+      {% if not user.is_authenticated %}<a class="btn btn-ghost" href="{% url 'register' %}">Ücretsiz kayıt ol</a>{% endif %}
+    </div>
+  </div>
+  <div class="hero-stats card" aria-label="Platform istatistikleri">
+    <div class="stat"><strong>{{ stats.open_tasks }}</strong><span>açık görev</span></div>
+    <div class="stat"><strong>{{ stats.volunteers }}</strong><span>gönüllü</span></div>
+    <div class="stat"><strong>{{ stats.approved }}</strong><span>onaylı katkı</span></div>
+    <div class="stat"><strong>{{ stats.minutes }}</strong><span>dakika etki</span></div>
+  </div>
+</section>
+
+<section class="section">
+  <h2>Nasıl çalışır?</h2>
+  <ol class="steps">
+    <li><span class="step-n">1</span><h3>Profilini oluştur</h3><p>Kayıt ol ve yeteneklerini seç. Platform sana uygun görevleri öne çıkarır.</p></li>
+    <li><span class="step-n">2</span><h3>Görev seç</h3><p>Kategoriye, süreye veya yeteneğe göre filtrele; 5-15 dakikalık bir görev bul.</p></li>
+    <li><span class="step-n">3</span><h3>Katkını gönder</h3><p>Çeviriyi, düzeltmeyi veya doğrulamayı yap ve doğrudan platformdan gönder.</p></li>
+    <li><span class="step-n">4</span><h3>Etkini gör</h3><p>Kurum onayladığında istatistiklerin güncellenir ve rozetler kazanırsın.</p></li>
+  </ol>
+</section>
+
+{% if latest_tasks %}
+<section class="section">
+  <div class="section-head">
+    <h2>Yeni görevler</h2>
+    <a href="{% url 'task_list' %}">Tümünü gör →</a>
+  </div>
+  <div class="grid">
+    {% for task in latest_tasks %}{% include "partials/_task_card.html" with show_match=False %}{% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="section cta card">
+  <div>
+    <h2>Bir kurum musun?</h2>
+    <p>Dernek, barınak veya açık kaynak projen için kısa görevler yayınla, gönüllülerin katkılarını incele ve onayla.</p>
+  </div>
+  {% if not user.is_authenticated %}<a class="btn btn-accent" href="{% url 'register' %}">Kurum hesabı aç</a>{% endif %}
+</section>
+{% endblock %}

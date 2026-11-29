@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Erişim yok{% endblock %}
+{% block content %}
+<section class="auth card center">
+  <h1>403 · Erişim yok</h1>
+  <p>Bu sayfayı görüntüleme yetkin yok.</p>
+  <a class="btn btn-primary" href="{% url 'home' %}">Ana sayfaya dön</a>
+</section>
+{% endblock %}

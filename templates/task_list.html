@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Görevler{% endblock %}
+{% block content %}
+<div class="section-head">
+  <h1>Mikro görevler</h1>
+  {% if user.is_authenticated and user.is_organization %}<a class="btn btn-primary" href="{% url 'task_create' %}">+ Yeni görev</a>{% endif %}
+</div>
+
+<form method="get" class="filters card" role="search">
+  <div class="field grow">
+    <label for="q">Ara</label>
+    <input type="search" id="q" name="q" value="{{ q }}" placeholder="Başlık veya açıklama">
+  </div>
+  <div class="field">
+    <label for="category">Kategori</label>
+    <select id="category" name="category">
+      <option value="">Tümü</option>
+      {% for c in categories %}<option value="{{ c.pk }}" {% if selected_category == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="skill">Yetenek</label>
+    <select id="skill" name="skill">
+      <option value="">Tümü</option>
+      {% for s in skills %}<option value="{{ s.pk }}" {% if selected_skill == s.pk|stringformat:"s" %}selected{% endif %}>{{ s.name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="max_minutes">Süre</label>
+    <select id="max_minutes" name="max_minutes">
+      <option value="">Farketmez</option>
+      {% for m in minute_options %}<option value="{{ m }}" {% if max_minutes == m|stringformat:"s" %}selected{% endif %}>En fazla {{ m }} dk</option>{% endfor %}
+    </select>
+  </div>
+  <div class="field">
+    <label for="sort">Sıralama</label>
+    <select id="sort" name="sort">
+      {% if can_match %}<option value="recommended" {% if sort == "recommended" %}selected{% endif %}>Bana uygun olanlar</option>{% endif %}
+      <option value="newest" {% if sort == "newest" or not can_match %}selected{% endif %}>En yeni</option>
+      <option value="shortest" {% if sort == "shortest" %}selected{% endif %}>En kısa</option>
+    </select>
+  </div>
+  <div class="field"><button type="submit" class="btn btn-primary">Filtrele</button></div>
+</form>
+
+{% if page.object_list %}
+  <p class="muted">{{ page.paginator.count }} görev bulundu.</p>
+  <div class="grid">
+    {% for task in page.object_list %}{% include "partials/_task_card.html" with show_match=can_match %}{% endfor %}
+  </div>
+  {% include "partials/_pagination.html" %}
+{% else %}
+  <p class="empty">Bu filtrelere uyan açık görev bulunamadı. <a href="{% url 'task_list' %}">Filtreleri temizle</a>.</p>
+{% endif %}
+{% endblock %}

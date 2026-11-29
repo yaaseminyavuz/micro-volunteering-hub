@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Yönetici paneli{% endblock %}
+{% block content %}
+<h1>Yönetici paneli</h1>
+
+<section class="grid grid-4 stat-row">
+  <div class="card stat-card"><strong>{{ counts.volunteers }}</strong><span>gönüllü</span></div>
+  <div class="card stat-card"><strong>{{ counts.organizations }}</strong><span>kurum</span></div>
+  <div class="card stat-card"><strong>{{ counts.tasks }}</strong><span>görev ({{ counts.open_tasks }} açık)</span></div>
+  <div class="card stat-card"><strong>{{ counts.approved }}/{{ counts.submissions }}</strong><span>onaylı / toplam katkı</span></div>
+</section>
+
+<section class="section card cta">
+  <div>
+    <h2>Yönetim araçları</h2>
+    <p>Kullanıcıları ve görevleri buradan yönetebilir; kategori, yetenek ve rozet tanımlarını veri yönetimi ekranından düzenleyebilirsin.</p>
+  </div>
+  <div class="hero-actions">
+    <a class="btn btn-primary" href="{% url 'panel_users' %}">Kullanıcılar</a>
+    <a class="btn btn-primary" href="{% url 'panel_tasks' %}">Görevler</a>
+    <a class="btn btn-ghost" href="{% url 'admin:index' %}">Veri yönetimi</a>
+  </div>
+</section>
+
+<div class="two-col">
+  <section class="section">
+    <h2>Son görevler</h2>
+    <ul class="list">
+      {% for t in recent_tasks %}
+        <li><a href="{% url 'task_detail' t.pk %}">{{ t.title }}</a> <span class="muted">{{ t.organization.display_name }}</span></li>
+      {% empty %}<li class="empty">Henüz görev yok.</li>{% endfor %}
+    </ul>
+  </section>
+  <section class="section">
+    <h2>Son kayıtlar</h2>
+    <ul class="list">
+      {% for u in recent_users %}
+        <li>{{ u.username }} <span class="muted">{{ u.get_role_display }} · {{ u.date_joined|date:"d.m.Y" }}</span></li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}
