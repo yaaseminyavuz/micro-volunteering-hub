@@ -1,121 +1,36 @@
 # Micro-Volunteering Hub
 
-5-15 dakikada tamamlanabilen kısa dijital gönüllülük görevlerini bir araya getiren web uygulaması.
-Yazılım Mühendisliği dönem projesi · Yasemin Yavuz (230201073)
+Django ve PostgreSQL tabanlı **Micro-Volunteering Hub** web uygulaması; kısa süreli mikro gönüllülük görevlerinin oluşturulmasını, keşfedilmesini, tamamlanmasını, onaylanmasını ve gönüllülerin katkı/etki metriklerinin takip edilmesini sağlar.
 
-**Teknoloji:** Python 3 · Django 5.2 · PostgreSQL · HTML/CSS/JavaScript · Gunicorn + WhiteNoise · Render
+## Canlı Demo ve Kaynak Kod
 
----
+* **Canlı Uygulama:** [https://micro-volunteering-hub.onrender.com/](https://micro-volunteering-hub.onrender.com/)
+* **GitHub Deposu:** [https://github.com/yaaseminyavuz/micro-volunteering-hub](https://github.com/yaaseminyavuz/micro-volunteering-hub)
 
-## 1. Özellikler
+> **Not:** Ücretsiz Render planında uygulama belirli bir süre işlem yapılmadığında uyku moduna geçebilir; ilk açılış 30–50 saniye sürebilir.
 
-| Rol | Yapabilecekleri |
-|---|---|
-| **Gönüllü** | Kayıt/giriş, profil ve yetenek seçimi, görev arama ve filtreleme (kategori, yetenek, süre), **yeteneğe göre önerilen görevler**, katkı gönderme (reddedilirse düzeltip yeniden gönderme), katkı geçmişi, etki istatistikleri, rozetler |
-| **Kurum** | Kurum profili, görev yayınlama/düzenleme/kapatma/silme, gerekli yetenek ve süre belirleme, gönüllü katkılarını inceleyip **onaylama/reddetme** (gerekçe ile) |
-| **Yönetici** | Kullanıcıları listeleme/devre dışı bırakma, tüm görevleri izleme/kapatma/silme, kategori-yetenek-rozet yönetimi (Django admin) |
+## Temel Özellikler ve Roller
 
-Güvenlik: PBKDF2 ile parola özetleme, rol bazlı yetkilendirme, CSRF koruması, girdi doğrulama, canlıda HTTPS yönlendirmesi ve güvenli çerezler.
+* **Roller:** *Volunteer* (Gönüllü), *Organization* (Kurum/Organizasyon) ve *Administrator* (Yönetici).
+* **Görev Akışı:** Görev listeleme ve detay inceleme, beceri etiketlerine göre filtreleme, görev başvurusu/tamamlama ve organizasyon onay süreci.
+* **Etki ve İstatistikler:** Katkı süresi (`minutes_contributed`), tamamlanan görevler ve rozet/etki metriklerinin takibi.
 
-## 2. Yerelde çalıştırma
+## Kullanılan Teknolojiler
+
+* **Backend:** Python, Django
+* **Veritabanı:** PostgreSQL (Bulutta **Neon**, yerelde geliştirme/test için yapılandırılabilir)
+* **Canlı Yayın (Hosting):** Render (Gunicorn ile WSGI yayını)
+* **Frontend:** HTML, CSS, Django Templates
+
+## Veritabanı Yapısı
+
+İlişkisel şema; kullanıcılar, mikro görevler, beceri etiketleri, görev tamamlama kayıtları, etki metrikleri ve ilişkili ara/destek tablolarından oluşan **8 tablolu** bir model üzerine kuruludur.
+
+## Yerel Kurulum ve Çalıştırma
+
+### 1. Depoyu Klonla ve Sanal Ortam Kur
 
 ```bash
-python -m venv venv
-source venv/bin/activate          # Windows: venv\Scripts\activate
-pip install -r requirements.txt
-
-python manage.py migrate
-python manage.py seed_demo        # örnek kurum/gönüllü/görevler (parola: Demo12345!)
-python manage.py createsuperuser  # yönetici hesabı
-python manage.py runserver
-```
-
-Tarayıcıda http://127.0.0.1:8000 adresini aç. Demo hesaplar: kurum `patidostlari`, `acikses`, `ceviritopluluk`; gönüllü `ayse`, `mehmet`, `elif` (hepsinin parolası `Demo12345!`).
-
-Testler: `python manage.py test`
-
-Yerelde varsayılan olarak SQLite kullanılır. PostgreSQL ile çalıştırmak için:
-`export DATABASE_URL=postgres://kullanici:sifre@localhost:5432/mvh`
-
-## 3. Canlıya alma (Render + PostgreSQL)
-
-### 3.1 Kodu GitHub'a yükle
-```bash
-git init && git add . && git commit -m "Micro-Volunteering Hub"
-# GitHub'da boş bir repo aç, sonra:
-git remote add origin https://github.com/KULLANICI/micro-volunteering-hub.git
-git branch -M main && git push -u origin main
-```
-
-### 3.2 PostgreSQL veritabanı
-Render'ın ücretsiz Postgres'i **oluşturulduktan 30 gün sonra sona erer** ([Render docs](https://render.com/docs/free)). Dönem sonuna kadar dayanması için şunlardan birini öner:
-- **Neon** (neon.tech) veya **Supabase**: ücretsiz bir PostgreSQL projesi aç, **Connection string**'i kopyala (`postgresql://...?sslmode=require`).
-- Ücretli Render Postgres (küçük plan) kullanmak da mümkündür.
-
-### 3.3 Render'da web servisi
-1. render.com → **New → Blueprint** → GitHub reposunu seç (`render.yaml` otomatik okunur). Alternatif: **New → Web Service** ve ayarları elle gir:
-   - Build Command: `bash build.sh`
-   - Start Command: `gunicorn config.wsgi:application --log-file -`
-2. Ortam değişkenleri (Environment):
-
-| Değişken | Değer |
-|---|---|
-| `DATABASE_URL` | 3.2'de kopyaladığın PostgreSQL adresi |
-| `DJANGO_ENV` | `production` |
-| `DJANGO_SECRET_KEY` | Uzun rastgele metin (Blueprint otomatik üretir) |
-| `PYTHON_VERSION` | `3.12.8` |
-| `DJANGO_SUPERUSER_USERNAME` / `DJANGO_SUPERUSER_EMAIL` / `DJANGO_SUPERUSER_PASSWORD` | İlk yönetici hesabı (ilk deploy'da oluşturulur) |
-| `SEED_DEMO` | Sunumda örnek veri istiyorsan `1` (sonra `0` yap) |
-| `DJANGO_ALLOWED_HOSTS` | Özel alan adın, örn. `alanadim.com,www.alanadim.com` |
-
-3. **Deploy**. Build sırasında bağımlılıklar kurulur, statik dosyalar toplanır, **veritabanı tabloları oluşturulur** (`migrate`), kategori/yetenek/rozet tanımları yüklenir. Bittiğinde `https://micro-volunteering-hub.onrender.com` benzeri bir adres alırsın.
-
-> Ücretsiz web servisi 15 dakika trafik almazsa uyur; ilk istek ~1 dakika sürebilir. Sunumdan önce siteyi bir kez açıp uyandır.
-
-### 3.4 Alan adı (domain) bağlama
-1. Alan adını bir kayıt şirketinden satın al (Namecheap, GoDaddy, Natro, Turhost vb.). `.xyz`, `.site`, `.online` gibi uzantılar genelde ucuzdur. GitHub Student Developer Pack'in sunduğu ücretsiz alan adı kampanyasını da kontrol et (koşullar değişebilir).
-2. Render → servisin **Settings → Custom Domains → Add Custom Domain** → alan adını yaz (hem `alanadim.com` hem `www.alanadim.com`).
-3. Render'ın ekranda gösterdiği **DNS kayıtlarını** (CNAME / A) alan adı sağlayıcının DNS paneline gir.
-4. Render ücretsiz **SSL sertifikasını** otomatik verir (DNS yayılımı birkaç dakika–birkaç saat sürebilir).
-5. `DJANGO_ALLOWED_HOSTS` değişkenine alan adlarını yaz → servis yeniden başlar. (CSRF için `https://` kaynakları otomatik eklenir.)
-
-## 4. Veritabanı şeması
-
-Öneri raporundaki 8 tabloya ek olarak `categories` (yönetilebilir kategoriler) ve `user_badges` (kazanılan rozetler) vardır; toplam 10 tablo.
-
-```mermaid
-erDiagram
-    users ||--o{ micro_tasks : "kurum yayınlar"
-    users ||--o{ user_skills : ""
-    skill_tags ||--o{ user_skills : ""
-    micro_tasks ||--o{ task_skills : ""
-    skill_tags ||--o{ task_skills : ""
-    users ||--o{ task_completions : "gönüllü"
-    micro_tasks ||--o{ task_completions : ""
-    users ||--|| impact_metrics : ""
-    users ||--o{ user_badges : ""
-    badges ||--o{ user_badges : ""
-    categories ||--o{ micro_tasks : ""
-```
-
-- `user_skills` ve `task_skills`: kullanıcı↔yetenek ve görev↔yetenek çoka-çok ilişkileri (benzersiz kısıtlı).
-- `task_completions`: kullanıcı↔görev katılımı; (görev, gönüllü) çifti benzersizdir. Durumlar: `submitted`, `approved`, `rejected`.
-- `impact_metrics`: onaylı katkılardan **yeniden hesaplanır**; böylece tutarlılık bozulmaz.
-
-## 5. Kural tabanlı görev eşleştirme
-
-`hub/services.py` içinde: gönüllünün yetenekleri ile görevin gerekli yetenekleri karşılaştırılır; her görev için `match_count` (eşleşen) ve `required_count` (gerekli) hesaplanır. Panelde en az bir yeteneği eşleşen açık görevler, eşleşmesi çok olandan başlayarak önerilir. Görev listesinde "Bana uygun olanlar" sıralaması aynı mantığı kullanır.
-
-## 6. Proje yapısı
-
-```
-config/            Django ayarları, ana URL, WSGI
-hub/models.py      10 tablo
-hub/services.py    eşleştirme, etki istatistiği, rozet mantığı
-hub/views.py       görünümler (rol kontrolleri decorators.py içinde)
-hub/forms.py       doğrulamalı formlar
-hub/tests.py       birim + entegrasyon + işlevsel testler
-hub/management/    seed_basics, seed_demo komutları
-templates/ static/ arayüz
-render.yaml build.sh Procfile    dağıtım
-```
+git clone [https://github.com/yaaseminyavuz/micro-volunteering-hub.git](https://github.com/yaaseminyavuz/micro-volunteering-hub.git)
+cd micro-volunteering-hub
+python -m venv .venv
