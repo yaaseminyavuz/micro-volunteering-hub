@@ -1,8 +1,10 @@
 """Birim, entegrasyon ve işlevsel testler.  Çalıştırmak için: python manage.py test"""
 from datetime import timedelta
 from io import StringIO
+from unittest import mock
 
 from django.core.management import call_command
+from django.db import OperationalError
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -116,7 +118,7 @@ class RegistrationTests(BaseTestCase):
     def data(self, **overrides):
         data = {
             "username": "yeni", "first_name": "Yeni", "last_name": "Kullanıcı", "email": "yeni@example.com",
-            "role": "volunteer", "organization_name": "", "password1": PASSWORD, "password2": PASSWORD,
+            "role": "volunteer", "organization_name": "", "privacy_consent": "on", "password1": PASSWORD, "password2": PASSWORD,
         }
         data.update(overrides)
         return data
@@ -534,3 +536,77 @@ class ManagementCommandTests(TestCase):
         ayse = User.objects.get(username="ayse")
         self.assertEqual(ImpactMetric.objects.get(user=ayse).tasks_completed, 1)
         self.assertTrue(UserBadge.objects.filter(user=ayse, badge__name="İlk Adım").exists())
+
+
+class SecuritySafetyEthicsTests(BaseTestCase):
+    """Yönergedeki güvenlik, hata dayanıklılığı ve gizlilik ölçütleri."""
+
+    def _pending(self):
+        task = make_task(self.org)
+        return task, TaskCompletion.objects.create(task=task, volunteer=self.vol, submission_text="metin metin")
+
+    def test_html_input_is_rejected(self):
+        task = make_task(self.org)
+        self.client.force_login(self.vol)
+        response = self.client.post(reverse("task_detail", args=[task.pk]),
+                                    {"submission_text": "<script>alert(1)</script>"})
+        self.assertContains(response, "HTML etiketi")
+        self.assertFalse(TaskCompletion.objects.exists())
+
+    def test_sql_injection_attempt_is_harmless(self):
+        make_task(self.org, title="Gizli kalmayan görev")
+        response = self.client.get(reverse("task_list"), {"q": "' OR 1=1; DROP TABLE users; --"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["page"].paginator.count, 0)
+        self.assertTrue(User.objects.exists())
+
+    def test_csp_header(self):
+        self.assertIn("script-src 'self'", self.client.get(reverse("home"))["Content-Security-Policy"])
+
+    def test_failed_review_is_rolled_back(self):
+        task, completion = self._pending()
+        self.client.force_login(self.org)
+        with self.settings(SIMULATE_DB_FAILURE=True), self.assertLogs("hub", "ERROR"):
+            response = self.client.post(reverse("review_submission", args=[completion.pk]),
+                                        {"decision": "approve"}, follow=True)
+        self.assertContains(response, "Değerlendirme kaydedilemedi")
+        completion.refresh_from_db()
+        self.assertEqual(completion.status, TaskCompletion.Status.SUBMITTED)
+
+    def test_database_outage_returns_friendly_503(self):
+        with mock.patch("hub.views.services.available_tasks", side_effect=OperationalError("kapalı")), \
+                self.assertLogs("hub", "ERROR"):
+            response = self.client.get(reverse("task_list"))
+        self.assertContains(response, "veritabanına ulaşılamıyor", status_code=503)
+
+    def test_password_is_hashed_with_argon2(self):
+        self.assertTrue(self.vol.password.startswith("argon2"))
+
+    def test_email_is_masked_in_admin_panel(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse("panel_users"))
+        self.assertContains(response, "g***@example.com")
+        self.assertNotContains(response, "gonullu1@example.com")
+
+    def test_account_deletion_requires_password(self):
+        self.client.force_login(self.vol)
+        self.client.post(reverse("account_delete"), {"password": "yanlis"})
+        self.assertTrue(User.objects.filter(pk=self.vol.pk).exists())
+        self.client.post(reverse("account_delete"), {"password": PASSWORD})
+        self.assertFalse(User.objects.filter(pk=self.vol.pk).exists())
+
+    def test_deleting_organization_updates_volunteer_stats(self):
+        _, completion = self._pending()
+        completion.status = TaskCompletion.Status.APPROVED
+        completion.save()
+        services.recalculate_impact(self.vol)
+        self.client.force_login(self.org)
+        self.client.post(reverse("account_delete"), {"password": PASSWORD})
+        self.assertEqual(services.get_impact(self.vol).tasks_completed, 0)
+
+    def test_registration_requires_privacy_consent(self):
+        response = self.client.post(reverse("register"), {
+            "username": "yeni", "email": "yeni@example.com", "role": "volunteer",
+            "password1": PASSWORD, "password2": PASSWORD,
+        })
+        self.assertIn("privacy_consent", response.context["form"].errors)

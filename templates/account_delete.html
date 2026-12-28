@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Hesabımı sil{% endblock %}
+{% block content %}
+<section class="auth card">
+  <h1>Hesabımı sil</h1>
+  <p>Hesabın, katkıların, rozetlerin ve (kurumsan) yayınladığın görevler kalıcı olarak silinir. Bu işlem geri alınamaz.</p>
+  <form method="post" class="form" novalidate>
+    {% csrf_token %}
+    {% include "partials/_form_fields.html" %}
+    <button type="submit" class="btn btn-danger">Hesabımı kalıcı olarak sil</button>
+    <a class="btn btn-ghost" href="{% url 'profile' %}">Vazgeç</a>
+  </form>
+</section>
+{% endblock %}

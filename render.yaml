@@ -29,3 +29,9 @@ services:
       # Sunum için örnek veri yüklemek istersen 1 yap
       - key: SEED_DEMO
         value: "0"
+      # Demo hesaplarının parolası (SEED_DEMO=1 ise zorunlu)
+      - key: DEMO_PASSWORD
+        sync: false
+      # Sunumdaki hata senaryosu: 1 yapınca katkı değerlendirme bilerek başarısız olur
+      - key: SIMULATE_DB_FAILURE
+        value: "0"

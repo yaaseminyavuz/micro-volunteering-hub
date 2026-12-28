@@ -10,6 +10,7 @@ from pathlib import Path
 
 import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
+from django.core.management.utils import get_random_secret_key
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -32,7 +33,9 @@ SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
 if not SECRET_KEY:
     if IS_PRODUCTION:
         raise ImproperlyConfigured("Canlı ortamda DJANGO_SECRET_KEY ortam değişkeni zorunludur.")
-    SECRET_KEY = "dev-only-insecure-key-do-not-use-in-production"
+    # Koda sabit anahtar yazılmaz: yerelde her başlatmada rastgele üretilir
+    # (sunucu yeniden başlayınca oturumlar kapanır; kalıcı olsun istersen değişkeni tanımla).
+    SECRET_KEY = get_random_secret_key()
 
 # --- Host ve CSRF ayarları -------------------------------------------------
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "[::1]"] + env_list("DJANGO_ALLOWED_HOSTS")
@@ -70,6 +73,8 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "hub.middleware.ContentSecurityPolicyMiddleware",
+    "hub.middleware.DatabaseErrorMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -104,8 +109,20 @@ DATABASES = {
     "default": dj_database_url.config(
         default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
         conn_max_age=600,
+        conn_health_checks=True,  # Neon uykuya geçince kopan bağlantı yeniden açılır
     )
 }
+if DATABASES["default"]["ENGINE"] == "django.db.backends.postgresql":
+    DATABASES["default"].setdefault("OPTIONS", {}).setdefault("connect_timeout", 10)
+
+# Sunumda kontrollü hata senaryosu için (varsayılan kapalı).
+SIMULATE_DB_FAILURE = env_bool("SIMULATE_DB_FAILURE")
+
+# Parolalar Argon2 ile özetlenir; eski PBKDF2 özetleri ilk girişte otomatik yükseltilir.
+PASSWORD_HASHERS = [
+    "django.contrib.auth.hashers.Argon2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",
+]
 
 AUTH_USER_MODEL = "hub.User"
 

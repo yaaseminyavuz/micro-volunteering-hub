@@ -13,14 +13,19 @@ from .models import (
     UserBadge,
     UserSkill,
 )
+from .privacy import mask_email
 
 
 @admin.register(User)
 class HubUserAdmin(UserAdmin):
-    list_display = ("username", "email", "role", "organization_name", "is_active", "date_joined")
+    list_display = ("username", "masked_email", "role", "organization_name", "is_active", "date_joined")
     list_filter = ("role", "is_active")
     search_fields = ("username", "email", "organization_name", "first_name", "last_name")
     fieldsets = UserAdmin.fieldsets + (("Micro-Volunteering Hub", {"fields": ("role", "organization_name", "bio")}),)
+    @admin.display(description="E-posta")
+    def masked_email(self, obj):
+        return mask_email(obj.email)
+
     add_fieldsets = UserAdmin.add_fieldsets + (
         ("Micro-Volunteering Hub", {"fields": ("email", "role", "organization_name")}),
     )

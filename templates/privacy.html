@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Gizlilik{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Gizlilik bilgilendirmesi</h1>
+  <h2 class="h3">Hangi veriler tutulur?</h2>
+  <p>Kullanıcı adı, ad-soyad (isteğe bağlı), e-posta, parola özeti, yeteneklerin, gönderdiğin katkılar ve etki istatistiklerin.</p>
+  <h2 class="h3">Nasıl korunur?</h2>
+  <p>Parolalar Argon2 ile özetlenir, düz metin olarak saklanmaz. Yönetici kullanıcı listesinde e-postalar maskelenir.</p>
+  <h2 class="h3">Görev önerileri</h2>
+  <p>Öneriler yapay zekâ kullanmaz; yalnızca seçtiğin yetenekler ile görevin istediği yetenekler karşılaştırılır. Ad, e-posta veya başka kişisel bilgiler sıralamayı etkilemez.</p>
+  <h2 class="h3">Haklarını kullanma</h2>
+  <p>Bilgilerini profilinden düzeltebilir, hesabını ve verilerini istediğin zaman silebilirsin.</p>
+</section>
+{% endblock %}

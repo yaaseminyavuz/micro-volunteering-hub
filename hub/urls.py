@@ -14,6 +14,8 @@ urlpatterns = [
     # Panel ve profil
     path("panel/", views.dashboard, name="dashboard"),
     path("profil/", views.profile, name="profile"),
+    path("profil/sil/", views.account_delete, name="account_delete"),
+    path("gizlilik/", views.privacy, name="privacy"),
     # Görevler
     path("gorevler/", views.task_list, name="task_list"),
     path("gorevler/yeni/", views.task_create, name="task_create"),

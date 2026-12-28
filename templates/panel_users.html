@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load pii %}
 {% block title %}Kullanıcı yönetimi{% endblock %}
 {% block content %}
 <h1>Kullanıcılar</h1>
@@ -21,7 +22,7 @@
     {% for u in page.object_list %}
       <tr>
         <td>{{ u.username }}{% if u.organization_name %}<br><small class="muted">{{ u.organization_name }}</small>{% endif %}</td>
-        <td>{{ u.email }}</td>
+        <td>{{ u.email|mask_email }}</td>
         <td>{{ u.get_role_display }}</td>
         <td>{{ u.date_joined|date:"d.m.Y" }}</td>
         <td>{% if u.is_active %}<span class="status status-open">Aktif</span>{% else %}<span class="status status-closed">Devre dışı</span>{% endif %}</td>

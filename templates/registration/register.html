@@ -7,6 +7,7 @@
   <form method="post" class="form" novalidate>
     {% csrf_token %}
     {% include "partials/_form_fields.html" %}
+    <p class="muted"><a href="{% url 'privacy' %}" target="_blank" rel="noopener">Gizlilik bilgilendirmesini oku</a></p>
     <button type="submit" class="btn btn-primary btn-block">Kayıt ol</button>
   </form>
   <p class="muted center">Zaten hesabın var mı? <a href="{% url 'login' %}">Giriş yap</a></p>

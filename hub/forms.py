@@ -3,12 +3,14 @@ from django.contrib.auth.forms import UserCreationForm
 from django.utils import timezone
 
 from .models import MicroTask, SkillTag, TaskCompletion, TaskSkill, User, UserSkill
+from .validators import SanitizedTextMixin
 
 
-class RegisterForm(UserCreationForm):
+class RegisterForm(SanitizedTextMixin, UserCreationForm):
     """Kayıt formu. Yönetici rolü buradan seçilemez."""
 
     ALLOWED_ROLES = [User.Role.VOLUNTEER, User.Role.ORGANIZATION]
+    sanitized_fields = {"first_name": 150, "last_name": 150, "organization_name": 150}
 
     email = forms.EmailField(required=True, label="E-posta")
     role = forms.ChoiceField(
@@ -22,6 +24,9 @@ class RegisterForm(UserCreationForm):
         label="Kurum adı", max_length=150, required=False,
         help_text="Yalnızca kurum hesapları için gereklidir.",
     )
+
+    # Ön işaretli değildir (karanlık desen yok).
+    privacy_consent = forms.BooleanField(label="Gizlilik bilgilendirmesini okudum ve kabul ediyorum")
 
     class Meta(UserCreationForm.Meta):
         model = User
@@ -56,7 +61,9 @@ class RegisterForm(UserCreationForm):
         return cleaned
 
 
-class ProfileForm(forms.ModelForm):
+class ProfileForm(SanitizedTextMixin, forms.ModelForm):
+    sanitized_fields = {"first_name": 150, "last_name": 150, "organization_name": 150, "bio": 1000}
+
     skills = forms.ModelMultipleChoiceField(
         queryset=SkillTag.objects.all(),
         required=False,
@@ -109,7 +116,9 @@ class ProfileForm(forms.ModelForm):
         return user
 
 
-class TaskForm(forms.ModelForm):
+class TaskForm(SanitizedTextMixin, forms.ModelForm):
+    sanitized_fields = {"title": 200, "description": 2000, "task_content": 5000}
+
     skills = forms.ModelMultipleChoiceField(
         queryset=SkillTag.objects.all(),
         required=False,
@@ -179,7 +188,9 @@ class TaskForm(forms.ModelForm):
         TaskSkill.objects.bulk_create([TaskSkill(task=task, skill_id=pk) for pk in chosen - existing])
 
 
-class SubmissionForm(forms.ModelForm):
+class SubmissionForm(SanitizedTextMixin, forms.ModelForm):
+    sanitized_fields = {"submission_text": 5000}
+
     class Meta:
         model = TaskCompletion
         fields = ("submission_text",)
@@ -197,7 +208,9 @@ class SubmissionForm(forms.ModelForm):
         return text
 
 
-class ReviewForm(forms.Form):
+class ReviewForm(SanitizedTextMixin, forms.Form):
+    sanitized_fields = {"feedback": 1000}
+
     DECISIONS = [("approve", "Onayla"), ("reject", "Reddet")]
 
     decision = forms.ChoiceField(choices=DECISIONS)
@@ -208,3 +221,17 @@ class ReviewForm(forms.Form):
         if cleaned.get("decision") == "reject" and not (cleaned.get("feedback") or "").strip():
             self.add_error("feedback", "Reddederken gönüllüye kısa bir gerekçe yazın.")
         return cleaned
+
+
+class AccountDeleteForm(forms.Form):
+    password = forms.CharField(label="Onaylamak için parolan", widget=forms.PasswordInput)
+
+    def __init__(self, user, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user
+
+    def clean_password(self):
+        password = self.cleaned_data["password"]
+        if not self.user.check_password(password):
+            raise forms.ValidationError("Parola hatalı.")
+        return password

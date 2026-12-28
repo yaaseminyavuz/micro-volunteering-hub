@@ -1,11 +1,14 @@
+import logging
 from urllib.parse import urlencode
 
+from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import login
+from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import PasswordChangeView, redirect_to_login
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
+from django.db import DatabaseError, IntegrityError, OperationalError, transaction
 from django.db.models import Count, Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -16,7 +19,7 @@ from django.views.decorators.http import require_POST
 
 from . import services
 from .decorators import role_required
-from .forms import ProfileForm, RegisterForm, ReviewForm, SubmissionForm, TaskForm
+from .forms import AccountDeleteForm, ProfileForm, RegisterForm, ReviewForm, SubmissionForm, TaskForm
 from .models import (
     Category,
     ImpactMetric,
@@ -27,6 +30,8 @@ from .models import (
     User,
     UserBadge,
 )
+
+logger = logging.getLogger("hub")
 
 Role = User.Role
 CStatus = TaskCompletion.Status
@@ -66,7 +71,8 @@ def register(request):
         return redirect("dashboard")
     form = RegisterForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        user = form.save()
+        with transaction.atomic():
+            user = form.save()
         login(request, user)
         messages.success(request, "Hoş geldin! Hesabın oluşturuldu.")
         if user.is_volunteer:
@@ -86,6 +92,34 @@ class ChangePasswordView(PasswordChangeView):
         return response
 
 
+def privacy(request):
+    return render(request, "privacy.html")
+
+
+@login_required
+def account_delete(request):
+    user = request.user
+    if user.is_platform_admin:
+        raise PermissionDenied
+    form = AccountDeleteForm(user, request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        with transaction.atomic():
+            # Kurum silinince görevleri de silinir; etkilenen gönüllülerin istatistikleri güncellenir.
+            affected = list(
+                TaskCompletion.objects.filter(task__organization=user, status=CStatus.APPROVED)
+                .values_list("volunteer_id", flat=True)
+            )
+            user_pk = user.pk
+            user.delete()
+            for volunteer in User.objects.filter(pk__in=affected):
+                services.recalculate_impact(volunteer)
+        logout(request)
+        logger.info("Hesap silindi: id=%s", user_pk)
+        messages.success(request, "Hesabın ve verilerin silindi.")
+        return redirect("home")
+    return render(request, "account_delete.html", {"form": form})
+
+
 # --------------------------------------------------------------------------
 # Profil ve panel
 # --------------------------------------------------------------------------
@@ -93,7 +127,8 @@ class ChangePasswordView(PasswordChangeView):
 def profile(request):
     form = ProfileForm(request.POST or None, instance=request.user)
     if request.method == "POST" and form.is_valid():
-        form.save()
+        with transaction.atomic():
+            form.save()
         messages.success(request, "Profilin güncellendi.")
         return redirect("profile")
     return render(request, "profile.html", {"form": form})
@@ -200,6 +235,23 @@ def task_list(request):
     return render(request, "task_list.html", context)
 
 
+@transaction.atomic
+def _save_submission(task_pk, user, text):
+    """Görev satırını kilitleyip kontenjanı yeniden kontrol eder (aynı anda gelen istekler aşamaz)."""
+    task = MicroTask.objects.select_for_update().get(pk=task_pk)
+    completion = TaskCompletion.objects.filter(task=task, volunteer=user).first()
+    if not task.accepts_submissions or (completion and completion.status != CStatus.REJECTED):
+        return False
+    completion = completion or TaskCompletion(task=task, volunteer=user)
+    completion.submission_text = text
+    completion.status = CStatus.SUBMITTED
+    completion.feedback = ""
+    completion.submitted_at = timezone.now()
+    completion.reviewed_at = None
+    completion.save()
+    return True
+
+
 def task_detail(request, pk):
     task = get_object_or_404(services.annotate_tasks(MicroTask.objects.all(), request.user), pk=pk)
     user = request.user
@@ -227,16 +279,19 @@ def task_detail(request, pk):
         form = SubmissionForm(request.POST)
         if form.is_valid():
             text = form.cleaned_data["submission_text"]
-            if completion is None:
-                TaskCompletion.objects.create(task=task, volunteer=user, submission_text=text)
+            try:
+                saved = _save_submission(task.pk, user, text)
+            except IntegrityError:
+                logger.warning("Yinelenen katkı engellendi: görev=%s kullanıcı=%s", task.pk, user.pk)
+                saved = False
+            except DatabaseError:
+                logger.exception("Katkı kaydedilemedi, işlem geri alındı: görev=%s", task.pk)
+                messages.error(request, "Katkın şu anda kaydedilemedi. Hiçbir değişiklik yapılmadı; lütfen tekrar dene.")
+                return redirect("task_detail", pk=task.pk)
+            if saved:
+                messages.success(request, "Katkın gönderildi. Kurum inceledikten sonra sonucu burada göreceksin.")
             else:
-                completion.submission_text = text
-                completion.status = CStatus.SUBMITTED
-                completion.feedback = ""
-                completion.submitted_at = timezone.now()
-                completion.reviewed_at = None
-                completion.save()
-            messages.success(request, "Katkın gönderildi. Kurum inceledikten sonra sonucu burada göreceksin.")
+                messages.error(request, "Bu göreve şu anda katkı gönderemezsin.")
             return redirect("task_detail", pk=task.pk)
     elif can_submit:
         initial = {"submission_text": completion.submission_text} if completion else None
@@ -263,10 +318,11 @@ def task_detail(request, pk):
 def task_create(request):
     form = TaskForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        task = form.save(commit=False)
-        task.organization = request.user
-        task.save()
-        form.save_skills(task)
+        with transaction.atomic():
+            task = form.save(commit=False)
+            task.organization = request.user
+            task.save()
+            form.save_skills(task)
         messages.success(request, "Görev yayınlandı.")
         return redirect("task_detail", pk=task.pk)
     return render(request, "task_form.html", {"form": form, "editing": False})
@@ -277,8 +333,9 @@ def task_edit(request, pk):
     task = get_object_or_404(MicroTask, pk=pk, organization=request.user)
     form = TaskForm(request.POST or None, instance=task)
     if request.method == "POST" and form.is_valid():
-        task = form.save()
-        form.save_skills(task)
+        with transaction.atomic():
+            task = form.save()
+            form.save_skills(task)
         messages.success(request, "Görev güncellendi.")
         return redirect("task_detail", pk=task.pk)
     return render(request, "task_form.html", {"form": form, "editing": True, "task": task})
@@ -290,12 +347,13 @@ def task_delete(request, pk):
     if request.user.is_organization and task.organization_id != request.user.pk:
         raise PermissionDenied
     if request.method == "POST":
-        volunteers = list(task.completions.filter(status=CStatus.APPROVED).values_list("volunteer_id", flat=True))
         title = task.title
-        task.delete()
-        # Silinen görevin onaylı katkıları istatistiklerden de düşer.
-        for volunteer in User.objects.filter(pk__in=volunteers):
-            services.recalculate_impact(volunteer)
+        with transaction.atomic():
+            volunteers = list(task.completions.filter(status=CStatus.APPROVED).values_list("volunteer_id", flat=True))
+            task.delete()
+            # Silinen görevin onaylı katkıları istatistiklerden de düşer.
+            for volunteer in User.objects.filter(pk__in=volunteers):
+                services.recalculate_impact(volunteer)
         messages.success(request, f"“{title}” görevi silindi.")
         return redirect("panel_tasks" if request.user.is_platform_admin else "dashboard")
     return render(request, "task_confirm_delete.html", {"task": task})
@@ -343,24 +401,39 @@ def review_submission(request, pk):
     completion = get_object_or_404(
         TaskCompletion.objects.select_related("task", "volunteer"), pk=pk, task__organization=request.user
     )
-    if completion.status != CStatus.SUBMITTED:
-        messages.warning(request, "Bu katkı zaten değerlendirilmiş.")
-        return redirect("task_submissions", pk=completion.task_id)
+    back = redirect("task_submissions", pk=completion.task_id)
 
     form = ReviewForm(request.POST)
     if not form.is_valid():
         for errors in form.errors.values():
             for error in errors:
                 messages.error(request, error)
-        return redirect("task_submissions", pk=completion.task_id)
+        return back
 
     approved = form.cleaned_data["decision"] == "approve"
-    completion.status = CStatus.APPROVED if approved else CStatus.REJECTED
-    completion.feedback = form.cleaned_data["feedback"].strip()
-    completion.reviewed_at = timezone.now()
-    completion.save()
+    try:
+        # Karar, istatistik ve rozet tek işlemdir: biri başarısız olursa hepsi geri alınır.
+        with transaction.atomic():
+            completion = (
+                TaskCompletion.objects.select_for_update()
+                .select_related("task", "volunteer")
+                .get(pk=completion.pk)
+            )
+            if completion.status != CStatus.SUBMITTED:
+                messages.warning(request, "Bu katkı zaten değerlendirilmiş.")
+                return back
+            completion.status = CStatus.APPROVED if approved else CStatus.REJECTED
+            completion.feedback = form.cleaned_data["feedback"]
+            completion.reviewed_at = timezone.now()
+            completion.save()
+            if settings.SIMULATE_DB_FAILURE:
+                raise OperationalError("Simüle edilmiş veritabanı hatası (SIMULATE_DB_FAILURE)")
+            new_badges = services.recalculate_impact(completion.volunteer)
+    except DatabaseError:
+        logger.exception("Değerlendirme başarısız, işlem geri alındı: katkı=%s", pk)
+        messages.error(request, "Değerlendirme kaydedilemedi. Hiçbir değişiklik yapılmadı; lütfen tekrar dene.")
+        return back
 
-    new_badges = services.recalculate_impact(completion.volunteer)
     if approved:
         messages.success(request, f"{completion.volunteer.display_name} adlı gönüllünün katkısı onaylandı.")
         if new_badges:

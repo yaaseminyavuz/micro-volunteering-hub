@@ -10,5 +10,6 @@
     <button type="submit" class="btn btn-primary">Kaydet</button>
     <a class="btn btn-ghost" href="{% url 'password_change' %}">Parola değiştir</a>
   </form>
+  <p class="muted"><a href="{% url 'privacy' %}">Gizlilik bilgilendirmesi</a>{% if not user.is_platform_admin %} · <a href="{% url 'account_delete' %}">Hesabımı sil</a>{% endif %}</p>
 </section>
 {% endblock %}

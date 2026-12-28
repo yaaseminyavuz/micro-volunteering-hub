@@ -1,8 +1,10 @@
 import os
 
+from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import BaseCommand
 from django.utils import timezone
+from django.utils.crypto import get_random_string
 
 from hub import services
 from hub.models import Category, MicroTask, SkillTag, TaskCompletion, TaskSkill, User, UserSkill
@@ -59,9 +61,18 @@ TASKS = [
 class Command(BaseCommand):
     help = "Sunum/deneme için örnek kurum, gönüllü ve görevler oluşturur."
 
+    @staticmethod
+    def _is_old_demo(user, env_password):
+        """DEMO_PASSWORD verilmişse daha önce oluşturulmuş demo hesaplarının parolası da yenilenir."""
+        return bool(env_password) and user.email == f"{user.username}@example.com"
+
     def handle(self, *args, **options):
         call_command("seed_basics")
-        password = os.environ.get("DEMO_PASSWORD", "Demo12345!")
+        env_password = os.environ.get("DEMO_PASSWORD")
+        if not env_password and settings.IS_PRODUCTION:
+            self.stderr.write("DEMO_PASSWORD tanımlı değil; canlı ortamda demo verisi yüklenmedi.")
+            return
+        password = env_password or get_random_string(14)
 
         orgs = {}
         for username, org_name in ORGS:
@@ -70,7 +81,7 @@ class Command(BaseCommand):
                 defaults={"email": f"{username}@example.com", "role": User.Role.ORGANIZATION,
                           "organization_name": org_name},
             )
-            if created:
+            if created or self._is_old_demo(user, env_password):
                 user.set_password(password)
                 user.save()
             orgs[username] = user
@@ -82,7 +93,7 @@ class Command(BaseCommand):
                 defaults={"email": f"{username}@example.com", "role": User.Role.VOLUNTEER,
                           "first_name": first, "last_name": last},
             )
-            if created:
+            if created or self._is_old_demo(user, env_password):
                 user.set_password(password)
                 user.save()
             for skill in SkillTag.objects.filter(name__in=skills):
@@ -127,4 +138,7 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS("Demo verisi hazır."))
         self.stdout.write(f"Kurumlar: {', '.join(u for u, _ in ORGS)}")
         self.stdout.write(f"Gönüllüler: {', '.join(v[0] for v in VOLUNTEERS)}")
-        self.stdout.write(f"Parola (hepsi için): {password}")
+        if env_password:
+            self.stdout.write("Parola: DEMO_PASSWORD değişkenindeki değer.")
+        else:
+            self.stdout.write(f"Yeni hesapların parolası (yerel): {password}")
