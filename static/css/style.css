@@ -206,3 +206,8 @@ textarea { resize: vertical; }
   .site-nav.open { display: flex; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* Parola göster / gizle */
+.password-wrap { display: flex; gap: .5rem; align-items: stretch; }
+.password-wrap input { flex: 1; min-width: 0; }
+.password-toggle { flex: none; min-width: 5rem; padding: 0 .75rem; border: 1px solid #cfd8d3; border-radius: 8px; background: #fff; color: #1f6f54; font: inherit; cursor: pointer; }
