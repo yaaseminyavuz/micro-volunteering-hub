@@ -1,4 +1,175 @@
-# Micro-Volunteering Hub
+# Micro-Volunteering Hub / English
+
+A web application that brings together short digital volunteering tasks that can be completed in 5–15 minutes.
+Software Engineering term project · Yasemin Yavuz (230201073)
+
+**Stack:** Python 3 · Django 5.2 · PostgreSQL · HTML/CSS/JavaScript · Gunicorn + WhiteNoise · Render
+
+> The user interface is in Turkish, so URL paths and some on-screen labels are Turkish.
+
+---
+
+## 1. Features
+
+| Role | What they can do |
+|---|---|
+| **Volunteer** | Register and sign in, edit their profile and choose skills, search and filter tasks (category, skill, duration), **get skill-based task recommendations**, submit contributions (and fix and resubmit rejected ones), view contribution history, impact statistics and badges |
+| **Organization** | Manage an organization profile, publish, edit, close and delete tasks, set required skills and duration, review volunteer contributions and **approve or reject** them (with a reason) |
+| **Administrator** | List and deactivate users, monitor, close and delete all tasks, manage categories, skills and badges (Django admin) |
+
+Security: password hashing with Argon2, role-based authorization, CSRF protection, input validation, and HTTPS redirection with secure cookies in production.
+
+## 2. Running locally
+
+```bash
+python -m venv venv
+source venv/bin/activate          # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+
+python manage.py migrate
+python manage.py seed_demo        # sample data; the password comes from DEMO_PASSWORD, otherwise one is generated and printed
+python manage.py createsuperuser  # administrator account
+python manage.py runserver
+```
+
+Open http://127.0.0.1:8000 in your browser. Demo accounts: organizations `patidostlari`, `acikses`, `ceviritopluluk`; volunteers `ayse`, `mehmet`, `elif` (password: the value of `DEMO_PASSWORD`, or the one printed by the command).
+
+Tests: `python manage.py test`
+
+SQLite is used by default for local development. To run with PostgreSQL:
+`export DATABASE_URL=postgres://user:password@localhost:5432/mvh`
+
+## 3. Deployment (Render + PostgreSQL)
+
+### 3.1 Push the code to GitHub
+```bash
+git init && git add . && git commit -m "Micro-Volunteering Hub"
+# Create an empty repository on GitHub, then:
+git remote add origin https://github.com/USERNAME/micro-volunteering-hub.git
+git branch -M main && git push -u origin main
+```
+
+### 3.2 PostgreSQL database
+Render's free Postgres **expires 30 days after it is created** ([Render docs](https://render.com/docs/free)). To make it last until the end of the term, choose one of these:
+- **Neon** (neon.tech) or **Supabase**: create a free PostgreSQL project and copy the **connection string** (`postgresql://...?sslmode=require`).
+- A paid Render Postgres instance (small plan) also works.
+
+### 3.3 Web service on Render
+1. render.com → **New → Blueprint** → select the GitHub repository (`render.yaml` is read automatically). Alternatively, use **New → Web Service** and enter the settings by hand:
+   - Build Command: `bash build.sh`
+   - Start Command: `gunicorn config.wsgi:application --log-file -`
+2. Environment variables:
+
+| Variable | Value |
+|---|---|
+| `DATABASE_URL` | The PostgreSQL address copied in 3.2 |
+| `DJANGO_ENV` | `production` |
+| `DJANGO_SECRET_KEY` | A long random string (generated automatically by the Blueprint) |
+| `PYTHON_VERSION` | `3.12.8` |
+| `DJANGO_SUPERUSER_USERNAME` / `DJANGO_SUPERUSER_EMAIL` / `DJANGO_SUPERUSER_PASSWORD` | First administrator account (created on the first deploy) |
+| `SEED_DEMO` | `1` if you want sample data for a presentation (set it back to `0` afterwards) |
+| `DEMO_PASSWORD` | Password of the demo accounts (required if `SEED_DEMO=1`) |
+| `SIMULATE_DB_FAILURE` | Normally `0`; `1` while demonstrating the failure scenario |
+| `DJANGO_ALLOWED_HOSTS` | Your custom domain, e.g. `example.com,www.example.com` |
+
+3. **Deploy**. During the build, dependencies are installed, static files are collected, **database tables are created** (`migrate`) and the category, skill and badge definitions are loaded. When it finishes you get an address such as `https://micro-volunteering-hub.onrender.com`.
+
+> A free web service goes to sleep after 15 minutes without traffic, and the first request can then take about a minute. Open the site once before a presentation to wake it up.
+
+### 3.4 Connecting a domain
+1. Buy a domain from a registrar (Namecheap, GoDaddy, Natro, Turhost, etc.). Extensions such as `.xyz`, `.site` and `.online` are usually cheap. Also check the free domain offer in the GitHub Student Developer Pack (terms may change).
+2. In Render, open the service's **Settings → Custom Domains → Add Custom Domain** and enter the domain (both `example.com` and `www.example.com`).
+3. Enter the **DNS records** (CNAME / A) shown by Render in your domain provider's DNS panel.
+4. Render issues a free **SSL certificate** automatically (DNS propagation can take from a few minutes to a few hours).
+5. Add the domains to `DJANGO_ALLOWED_HOSTS` and the service restarts. (The `https://` origins for CSRF are added automatically.)
+
+## Architecture
+
+```mermaid
+flowchart TD
+    B[Browser: HTML, CSS, JS] -->|HTTPS| G[Gunicorn + WhiteNoise / Render]
+    G --> M[Middleware: security, CSRF, session, CSP, DB error handling]
+    M --> U[urls.py] --> V[views.py: role checks]
+    V --> F[forms.py + validators.py]
+    V --> S[services.py: matching, statistics, badges]
+    V --> T[templates/]
+    F --> O[models.py: Django ORM]
+    S --> O
+    O --> P[(PostgreSQL / Neon)]
+```
+
+## Endpoints
+
+The application renders HTML on the server; there is no separate JSON API.
+
+| Method | Path | Role | Description |
+|---|---|---|---|
+| GET | `/`, `/gorevler/`, `/gizlilik/`, `/healthz/` | Anyone | Home page, task list, privacy notice, health check |
+| GET, POST | `/kayit/`, `/giris/` | Anyone | Register and sign in |
+| POST | `/cikis/` | Signed in | Sign out |
+| GET, POST | `/profil/`, `/parola-degistir/`, `/profil/sil/` | Signed in | Profile, password, account deletion |
+| GET | `/panel/` | Signed in | Dashboard for the user's role |
+| GET, POST | `/gorevler/<id>/` | Anyone / Volunteer (POST) | Task details, submit a contribution |
+| GET, POST | `/gorevler/yeni/`, `/gorevler/<id>/duzenle/` | Organization | Create and edit tasks |
+| GET, POST | `/gorevler/<id>/sil/` | Organization, Administrator | Delete |
+| POST | `/gorevler/<id>/durum/` | Organization, Administrator | Open or close |
+| GET | `/gorevler/<id>/katkilar/` | Organization | List contributions |
+| POST | `/katkilar/<id>/degerlendir/` | Organization | Approve or reject |
+| GET | `/katkilarim/`, `/rozetler/` | Volunteer | History and badges |
+| GET, POST | `/yonetim/...`, `/admin/` | Administrator | Administration |
+
+## Security, fault tolerance and ethics
+
+- **Input sanitization:** `hub/validators.py` rejects HTML tags and overly long input; templates escape output automatically; the CSP blocks external and inline scripts. Queries are parameterized through the ORM (SQL injection).
+- **Secrets:** all keys and passwords are read from environment variables.
+- **Rollback:** multi-step writes run inside `transaction.atomic`. When `SIMULATE_DB_FAILURE=1`, approving a contribution triggers an error: the transaction is rolled back, the error is logged and the user sees a message.
+- **PII:** Argon2 password hashes, masked e-mail addresses in administrator lists, account deletion, and a consent checkbox that is not pre-ticked.
+- **Algorithmic bias:** recommendations are rule-based and use only skills. Limitations: volunteers who select many skills see more recommendations; tasks that require many skills may rank higher; volunteers who select no skills get no recommendations (all tasks are still visible in the list).
+
+## 4. Database schema
+
+In addition to the 8 tables in the proposal report, there are `categories` (manageable categories) and `user_badges` (earned badges), for a total of 10 tables.
+
+```mermaid
+erDiagram
+    users ||--o{ micro_tasks : "organization publishes"
+    users ||--o{ user_skills : ""
+    skill_tags ||--o{ user_skills : ""
+    micro_tasks ||--o{ task_skills : ""
+    skill_tags ||--o{ task_skills : ""
+    users ||--o{ task_completions : "volunteer"
+    micro_tasks ||--o{ task_completions : ""
+    users ||--|| impact_metrics : ""
+    users ||--o{ user_badges : ""
+    badges ||--o{ user_badges : ""
+    categories ||--o{ micro_tasks : ""
+```
+
+- `user_skills` and `task_skills`: many-to-many relations between users and skills and between tasks and skills (with unique constraints).
+- `task_completions`: a user's participation in a task; each (task, volunteer) pair is unique. Statuses: `submitted`, `approved`, `rejected`.
+- `impact_metrics`: **recalculated** from approved contributions, so the figures stay consistent.
+
+## 5. Rule-based task matching
+
+In `hub/services.py`, the volunteer's skills are compared with the skills each task requires, and `match_count` (matching) and `required_count` (required) are calculated for every task. The dashboard recommends open tasks with at least one matching skill, starting with the most matches. The "Bana uygun olanlar" (best match for me) sort option in the task list uses the same logic.
+
+## 6. Project structure
+
+```
+config/            Django settings, root URLs, WSGI
+hub/models.py      10 tables
+hub/validators.py  input validation and sanitization
+hub/middleware.py  CSP and database error handling
+hub/services.py    matching, impact statistics, badge logic
+hub/views.py       views (role checks in decorators.py)
+hub/forms.py       validated forms
+hub/tests.py       unit, integration and functional tests
+hub/management/    seed_basics and seed_demo commands
+templates/ static/ user interface
+render.yaml build.sh Procfile    deployment
+```
+
+# Micro-Volunteering Hub / Türkçe
 
 5-15 dakikada tamamlanabilen kısa dijital gönüllülük görevlerini bir araya getiren web uygulaması.
 Yazılım Mühendisliği dönem projesi · Yasemin Yavuz (230201073)
